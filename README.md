@@ -15,16 +15,28 @@ npm test
 npm run dev
 ```
 
-Try: `http://localhost:3000/api/restaurants?city=Bengaluru&diet=veg&allergens=peanut&maxPrice=300&minSpice=4&maxEtaMinutes=30`
+## Test token and MCP
 
-Menu: `http://localhost:3000/api/restaurants/R001/menu?city=Bengaluru&diet=veg`
+```bash
+curl -X POST http://localhost:3000/api/eval/token -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+```
+
+The MCP endpoint is `/mcp` (Streamable HTTP). Send `Authorization: Bearer <token>`.
+
+With the app running, `npm run smoke -- http://localhost:3000` checks the whole ordering flow.
+
+## Known limits
+
+- No rate limit on sign-up, login or the test-token endpoint.
+- A confirmation id proves a preview happened, not that a person said yes.
+- The order simulator is accelerated: delivered 5 minutes after placing.
 
 ## Feature status
 
 | Feature | Status |
 | --- | --- |
-| Search, filters, ETA, menus | Done (profile passed in the query string until login exists) |
-| Auth, carts, orders, MCP server | Not started |
+| Search, filters, ETA, menus | Done |
+| Auth, carts, orders, MCP server | Done |
 | Genie agent, evals | Not started |
 
 ## Test logins
