@@ -1,11 +1,9 @@
-import { parseFilters, parseProfile } from "@/lib/commerce/params";
+import { parseFilters } from "@/lib/commerce/params";
+import { profileOf } from "@/lib/commerce/orders";
 import { searchRestaurants } from "@/lib/commerce/queries";
+import { asUser } from "@/lib/http";
 
-export async function GET(request: Request) {
-  const q = new URL(request.url).searchParams;
-  const profile = parseProfile(q);
-  const filters = parseFilters(q);
-  if (!profile.success) return Response.json({ error: profile.error.issues }, { status: 400 });
-  if (!filters.success) return Response.json({ error: filters.error.issues }, { status: 400 });
-  return Response.json({ restaurants: await searchRestaurants(profile.data, filters.data) });
-}
+export const GET = (request: Request) =>
+  asUser(request, async (user) => ({
+    restaurants: await searchRestaurants(profileOf(user), parseFilters(new URL(request.url).searchParams)),
+  }));
