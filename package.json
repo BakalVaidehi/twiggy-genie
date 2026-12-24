@@ -10,9 +10,11 @@
     "test": "node --test \"tests/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit",
     "db:push": "node --env-file=.env node_modules/drizzle-kit/bin.cjs push",
-    "db:seed": "node --env-file=.env scripts/seed.ts"
+    "db:seed": "node --env-file=.env scripts/seed.ts",
+    "smoke": "node scripts/smoke.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "postgres": "^4.3.0",
