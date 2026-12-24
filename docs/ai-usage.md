@@ -1,0 +1,5 @@
+# AI usage log
+
+| Date | Tool | Used for | What I checked or changed |
+| --- | --- | --- | --- |
+| 2026-12-24 | Claude | PRD; schema, seed script, search, ETA, menu routes and tests | |
