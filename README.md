@@ -38,7 +38,7 @@ With the app running, `npm run smoke -- http://localhost:3000` checks the whole 
 | Search, filters, ETA, menus | Done |
 | Auth, carts, orders, MCP server | Done |
 | Genie chat, tool trace, cart panel, order status (polled every 5s) | Done |
-| Evals | Not started |
+| Eval script over the 40 sample intents | Written; results pending |
 
 ## Test logins
 
