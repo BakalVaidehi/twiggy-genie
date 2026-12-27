@@ -72,3 +72,7 @@ Restaurant descriptions are never returned by the API or MCP tools, so instructi
 | Chat history held in the browser | Lost on reload |
 | Browser speech recognition | Chrome sends audio to Google; no Firefox support |
 | Usual order given to Genie, not as a tool | Other MCP clients do not get it |
+
+## Sessions and history
+
+Web logins expire on the server after 30 minutes without use, and the page logs out after 30 minutes without input. Automatic refreshes do not extend the session. Test tokens last 30 days. `GET /api/orders` returns only the signed-in user's orders.

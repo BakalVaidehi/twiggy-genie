@@ -37,12 +37,13 @@ Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_or
 
 | Requirement | Status |
 | --- | --- |
-| M1 Sign-up, login, profile | Done (profile editing is API only: `PATCH /api/profile`) |
+| M1 Sign-up, login, profile | Done; logout after 30 idle minutes (profile editing is API only) |
 | M2 Commerce API | Done |
-| M3 MCP server | Done; checked with the MCP SDK client |
+| M3 MCP server | Done; tools checked in MCP Inspector, ordering tested with the MCP SDK client |
 | M4 Genie agent | Done |
 | M5 Guardrails | Done for the saved profile; limits are in ARCHITECTURE.md |
 | M6 Evals | Done; results below |
+| Order history | Done: last 20 orders |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Done: offers your most frequent past order |
 | G3 Live tracking | Partial: polled every 5 s, shown beside the chat |
