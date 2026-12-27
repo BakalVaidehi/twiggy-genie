@@ -2,6 +2,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { mealNow } from "@/lib/meal";
 import { Bowl, Mic, Send } from "./icons";
 import { speak, useVoice } from "./voice";
 
@@ -19,7 +20,6 @@ const LABELS: Record<string, string> = {
   view_cart: "Checked your cart", preview_order: "Prepared your order preview", place_order: "Order step",
   track_order: "Checked order status", cancel_order: "Cancelled order",
 };
-const IDEAS = ["Something spicy under ₹300", "Dinner that arrives in 30 minutes", "A dessert I can eat", "Get me lunch"];
 const nice = (s: string) => s.toLowerCase().replaceAll("_", " ");
 // Genie writes **bold**; show it as bold without pulling in a Markdown library.
 const rich = (text: string) =>
@@ -36,6 +36,7 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   const busy = status === "submitted" || status === "streaming";
   const [profile, setProfile] = useState<{ city: string; diet: string; allergens: string[] } | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const meal = mealNow();
   const [usual, setUsual] = useState<{ restaurant: string; times: number } | null>(null);
   const [aloud, setAloud] = useState(false);
   const spoken = useRef("");
@@ -119,14 +120,14 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
           {!messages.length && (
             <div className="empty">
               <h1>What would you like to eat?</h1>
-              <p>Ask in your own words, or start with one of these.</p>
+              <p>It’s time for {meal.name}. Ask in your own words, or start with one of these.</p>
               <div className="ideas">
                 {usual && (
                   <button onClick={() => send("Order my usual")}>
                     {usual.times > 1 ? "Your usual" : "Last order"} from {usual.restaurant}
                   </button>
                 )}
-                {IDEAS.map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div>
+                {meal.ideas.map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div>
             </div>
           )}
           {messages.map((m) => (

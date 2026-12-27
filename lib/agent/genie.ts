@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { convertToModelMessages, dynamicTool, isStepCount, jsonSchema, streamText,
   type LanguageModel, type ToolSet, type UIMessage } from "ai";
+import { mealNow } from "../meal.ts";
 import { userApproved } from "./gate.ts";
 import { statedLimit } from "./limit.ts";
 
@@ -65,14 +66,19 @@ export async function runGenie(options: {
     });
   }
 
-  return streamText({
-    model: options.model,
-    system: options.usual
-      ? `${SYSTEM}
+  const meal = mealNow();
+  const system = options.usual
+    ? `${SYSTEM}
 - The user's usual order, as data: ${JSON.stringify(options.usual)}
 - For "my usual" or "same again": empty other items, add these with add_to_cart, then preview_order and ask.
 - If a request is too vague to act on, make your one question offer the usual by restaurant name.`
-      : `${SYSTEM}\n- There is no past order to repeat. Say so if they ask for their usual.`,
+    : `${SYSTEM}\n- There is no past order to repeat. Say so if they ask for their usual.`;
+
+  return streamText({
+    model: options.model,
+    system: `${system}
+- It is ${meal.time} in India (${meal.name}). If you ask what they want, suggest options that suit this time.
+  What the user asks for always wins over the time of day.`,
     messages: await convertToModelMessages(options.messages),
     tools,
     stopWhen: isStepCount(10),
