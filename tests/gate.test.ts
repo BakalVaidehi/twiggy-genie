@@ -18,3 +18,12 @@ test("only a plain yes to the shown preview approves an order", () => {
   assert.equal(userApproved([preview, say("yes")], "other-id"), false);
   assert.equal(userApproved([say("order it and yes"), preview], "c1"), false);
 });
+
+test("Hinglish yes is accepted, Hinglish no is not", () => {
+  for (const yes of ["haan", "Haan ji, order kar do", "han bhej do", "order laga do"]) {
+    assert.equal(userApproved([preview, say(yes)], "c1"), true, yes);
+  }
+  for (const no of ["nahi", "order mat karo", "haan par do kar do", "ruko"]) {
+    assert.equal(userApproved([preview, say(no)], "c1"), false, no);
+  }
+});

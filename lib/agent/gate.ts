@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 
 // Deliberately strict: the whole message must be a plain yes.
-const YES = /^\s*(yes|yeah|yep|y|ok|okay|confirm|go ahead|place (the )?order|haan|haan ji)([, ]+(please|place (it|the order)|order it|go ahead|confirm))*\s*[.!]*\s*$/i;
+const YES = /^\s*(yes|yeah|yep|y|ok|okay|confirm|go ahead|place (the )?order|haa?n( ji)?|ji haa?n|order (kar|laga) do)([, ]+(please|place (it|the order)|order it|go ahead|confirm|(order )?(kar|laga|bhej) do))*\s*[.!]*\s*$/i;
 
 /**
  * True only if the latest user message is a yes AND it answers a reply in which this
