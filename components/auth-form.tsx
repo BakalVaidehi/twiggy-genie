@@ -5,7 +5,7 @@ import { Bowl, Clock, Shield } from "./icons";
 const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
 const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"];
 
-export function AuthForm({ onToken }: { onToken: (token: string) => void }) {
+export function AuthForm({ onToken, notice }: { onToken: (token: string) => void; notice?: string }) {
   const [signingUp, setSigningUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +44,7 @@ export function AuthForm({ onToken }: { onToken: (token: string) => void }) {
 
       <form className="card auth" onSubmit={submit}>
         <h2>{signingUp ? "Create your account" : "Welcome back"}</h2>
+        {notice && <p role="status" className="warn">{notice}</p>}
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password
           <input name="password" type="password" minLength={8} required autoComplete={signingUp ? "new-password" : "current-password"} />

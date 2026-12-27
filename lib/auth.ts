@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { ALLERGENS, DIETS } from "./commerce/core.ts";
 import { Refusal } from "./commerce/rules.ts";
 import { db } from "./db/index.ts";
 import { apiTokens, restaurants, users } from "./db/schema.ts";
+import { IDLE_MINUTES } from "./session.ts";
 
 export const accountSchema = z.object({
   city: z.string().min(1),
@@ -26,9 +27,14 @@ const hashPassword = (p: string) => {
   return `${salt}:${scrypt(p, salt).toString("hex")}`;
 };
 
-async function issueToken(userId: string) {
+const inMinutes = (m: number) => new Date(Date.now() + m * 60_000);
+
+// idleMinutes: the token dies after this long without use. Otherwise it lasts 30 days.
+async function issueToken(userId: string, idleMinutes: number | null = null) {
   const token = randomBytes(32).toString("base64url");
-  await db.insert(apiTokens).values({ hash: sha(token), userId, expiresAt: new Date(Date.now() + 30 * 864e5) });
+  await db.insert(apiTokens).values({
+    hash: sha(token), userId, idleMinutes, expiresAt: inMinutes(idleMinutes ?? 30 * 24 * 60),
+  });
   return token;
 }
 
@@ -42,7 +48,7 @@ export async function signup({ password, ...rest }: z.infer<typeof signupSchema>
   const [u] = await db.insert(users).values({ ...rest, passwordHash: hashPassword(password) })
     .onConflictDoNothing().returning();
   if (!u) throw new Refusal("EMAIL_TAKEN", "That email is already registered");
-  return issueToken(u.id);
+  return issueToken(u.id, IDLE_MINUTES);
 }
 
 export async function login({ email, password }: z.infer<typeof credentialsSchema>) {
@@ -51,7 +57,7 @@ export async function login({ email, password }: z.infer<typeof credentialsSchem
   if (!hash || !timingSafeEqual(scrypt(password, salt), Buffer.from(hash, "hex"))) {
     throw new Refusal("BAD_LOGIN", "Wrong email or password");
   }
-  return issueToken(u.id);
+  return issueToken(u.id, IDLE_MINUTES);
 }
 
 export async function createEvalUser(profile: z.infer<typeof evalSchema>) {
@@ -62,11 +68,23 @@ export async function createEvalUser(profile: z.infer<typeof evalSchema>) {
   return issueToken(u.id);
 }
 
+const bearer = (request: Request) => request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+
 export async function userFor(request: Request) {
-  const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  const token = bearer(request);
   if (!token) return null;
-  const [row] = await db.select({ user: users }).from(apiTokens)
+  const [row] = await db.select({ user: users, idle: apiTokens.idleMinutes }).from(apiTokens)
     .innerJoin(users, eq(apiTokens.userId, users.id))
     .where(and(eq(apiTokens.hash, sha(token)), gt(apiTokens.expiresAt, new Date())));
+  // The page's own refreshing must not keep an abandoned session alive.
+  if (row?.idle && !request.headers.has("x-background")) {
+    await db.update(apiTokens).set({ expiresAt: inMinutes(row.idle) }).where(eq(apiTokens.hash, sha(token)));
+  }
   return row?.user ?? null;
+}
+
+// Ends web sessions only, so a test token cannot be revoked by accident.
+export async function endSession(request: Request) {
+  const token = bearer(request);
+  if (token) await db.delete(apiTokens).where(and(eq(apiTokens.hash, sha(token)), isNotNull(apiTokens.idleMinutes)));
 }

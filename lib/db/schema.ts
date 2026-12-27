@@ -44,6 +44,7 @@ export const apiTokens = pgTable("api_tokens", {
   hash: text().primaryKey(), // SHA-256 of the token; the token itself is never stored
   userId: uuid("user_id").notNull().references(() => users.id),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  idleMinutes: integer("idle_minutes"), // set for web logins; null for test tokens
 });
 
 export const cartItems = pgTable("cart_items", {

@@ -53,10 +53,13 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
     .findLast(Boolean);
 
   const get = useCallback(async (path: string) => {
-    const res = await fetch(path, { headers: { Authorization: `Bearer ${token}` } });
+    // Display refreshes are marked so they do not extend the session.
+    const res = await fetch(path, { headers: { Authorization: `Bearer ${token}`, "x-background": "1" } });
     if (res.status === 401) onLogout();
     return res.ok ? res.json() : null;
   }, [token, onLogout]);
+
+  useEffect(() => { if (error?.message.includes("Unauthorized")) onLogout(); }, [error, onLogout]);
 
   // The cart refreshes whenever a tool finishes.
   useEffect(() => {
