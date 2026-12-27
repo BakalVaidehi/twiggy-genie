@@ -5,7 +5,7 @@ One Next.js app holds the commerce API, the MCP server and the Genie web agent.
 ```mermaid
 flowchart LR
   C[MCP clients] -->|bearer token| M["/mcp"]
-  B[Browser] --> G["/api/chat (Genie)"]
+  B["Browser: chat and voice"] --> G["/api/chat (Genie)"]
   G -->|same token| M
   G --> L[Gemini]
   B --> R[REST API]
@@ -13,6 +13,13 @@ flowchart LR
   R --> S
   S --> D[(Postgres on Neon)]
 ```
+
+| Folder | Holds |
+| --- | --- |
+| `lib/commerce` | Search, ETA, diet rules, cart, orders |
+| `lib/mcp` | The eight tools and their schemas |
+| `lib/agent` | Genie, the yes-check and the price-limit check |
+| `components` | Chat, cart, sign-up and voice |
 
 ## Data model
 
@@ -27,35 +34,41 @@ erDiagram
   confirmations ||--o| orders : authorises
 ```
 
-Orders keep a snapshot of item names and prices. Order status is not stored: it is worked out from `placed_at` and `cancelled_at`.
+Orders keep a snapshot of item names and prices. Status is worked out from `placed_at` and `cancelled_at`. The usual order is computed from past orders.
 
-## Ordering safely
+## Why the confirmation id lives in code
 
-1. `preview_order` stores a confirmation: user, hash of cart and address, 5-minute expiry.
-2. `place_order` claims it with a single update, so it works once. It then rechecks diet, allergens, city, opening flag and the cart hash.
-3. Above ₹2,000 the first call returns a new confirmation id instead of ordering.
-4. Repeating a successful call returns the same order.
+A prompt is a request the model can ignore or be talked out of. `preview_order` stores a confirmation (user, hash of cart and address, 5-minute expiry). `place_order` claims it in one update, so it works once, then rechecks diet, allergens, city, opening flag and cart. Above ₹2,000 it returns a second id instead of ordering. A repeated successful call returns the same order.
 
-Genie adds one more check: `place_order` runs only if the user's latest message is a plain yes to a reply that showed that id.
+Genie adds one more check: the user's latest message must be a plain yes to a reply that showed that id.
 
-Restaurant descriptions are never returned by the API or MCP tools, so injected text in them does not reach the model.
+## Ask or act
 
-## Decide: ask or act
+Genie asks one question when no dish, cuisine or taste is given; otherwise it searches and proposes a cart. This is a prompt rule, measured by the evals. Ordering itself always needs a preview and a yes.
 
-Genie asks one question when no dish, cuisine or taste is given. Otherwise it searches and proposes a cart. This is a prompt rule, measured by the evals, not enforced in code.
+## Injected text
+
+Restaurant descriptions are never returned by the API or MCP tools, so instructions hidden in them do not reach the model.
+
+## Eval failures and fixes
+
+- **Price limit dropped.** Told to "choose", Genie ordered above "under 150". The limit existed only in the prompt. Code now blocks a preview above the latest stated limit.
+- **False refusals.** Search matched "jain gluten free" against dish names and found nothing, although the profile had already applied those rules. Search now ignores such words. Zero violations had hidden that the agent was not working.
 
 ## Trade-offs and limits
 
 | Choice | Cost |
 | --- | --- |
 | A confirmation id proves a preview, not human consent | External MCP clients rely on their own tool approval |
-| From chat, only price limits are enforced in code (Genie) | An allergy typed in chat depends on the model; external MCP clients get no chat-limit check |
+| From chat, only price limits are enforced in code | An allergy typed in chat, but not saved, depends on the model |
 | Profile budget is a warning | Orders above it are allowed after a yes |
 | Closed means `is_open: false` | `open_hours` is not enforced |
 | Straight-line ETA at 3 min/km | Not real routing |
-| Simulator based on elapsed time (delivered in 5 minutes) | Not real kitchen events |
+| Simulator based on elapsed time | Delivered in 5 minutes; no real kitchen events |
 | Stateless MCP server | No server-to-client notifications |
-| Order status polled every 5 s | Not pushed into the chat |
+| Order status polled | Not pushed into the chat |
 | Token kept in `sessionStorage` | An httpOnly cookie would resist script attacks better |
 | No rate limiting | Sign-up, login and test tokens can be abused |
 | Chat history held in the browser | Lost on reload |
+| Browser speech recognition | Chrome sends audio to Google; no Firefox support |
+| Usual order given to Genie, not as a tool | Other MCP clients do not get it |

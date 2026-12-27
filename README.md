@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Order food in plain language from the Genie web chat or any MCP client. See [ARCHITECTURE.md](ARCHITECTURE.md).
+Order food in plain language, by typing or speaking, from the Genie web app or any MCP client. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Live app:** https://twiggy-genie-nu-one.vercel.app
 
@@ -24,29 +24,32 @@ npm run dev
 ## Test token and MCP
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+curl -X POST https://twiggy-genie-nu-one.vercel.app/api/eval/token -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
 ```
 
-The MCP endpoint is `/mcp` (Streamable HTTP). Send `Authorization: Bearer <token>`. To try it, run `npx @modelcontextprotocol/inspector`.
+The MCP endpoint is `/mcp` (Streamable HTTP). Send `Authorization: Bearer <token>`. To explore it, run `npx @modelcontextprotocol/inspector`.
 
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
-`npm run smoke -- <app address>` checks the whole ordering flow.
+`npm run smoke -- <app address>` checks the whole ordering flow without using AI quota.
 
 ## Feature status
 
 | Requirement | Status |
 | --- | --- |
-| M1 Sign-up, login, profile | Done (profile editing through `PATCH /api/profile`, no screen) |
+| M1 Sign-up, login, profile | Done (profile editing is API only: `PATCH /api/profile`) |
 | M2 Commerce API | Done |
-| M3 MCP server | Done; tested with the MCP SDK client |
+| M3 MCP server | Done; checked with the MCP SDK client |
 | M4 Genie agent | Done |
-| M5 Guardrails | Done for the saved profile; see limits in ARCHITECTURE.md |
-| M6 Evals | Script done; see below |
+| M5 Guardrails | Done for the saved profile; limits are in ARCHITECTURE.md |
+| M6 Evals | Done; results below |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Done: offers your most frequent past order |
-| G3 Live tracking | Partial: polled, shown beside the chat |
-| Bonus | Voice ordering (Chrome); suggestions by time of day |
+| G3 Live tracking | Partial: polled every 5 s, shown beside the chat |
+| Bonus: voice ordering | Done (speech in and out; Chrome) |
+| Bonus: time-of-day suggestions | Done (Indian time; weather not used) |
+| Bonus: Hinglish | Done (Roman letters) |
+| Bonus: group orders | Not built |
 
 ## Eval results
 
