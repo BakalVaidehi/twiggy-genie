@@ -179,3 +179,19 @@ export async function usualOrder(user: User) {
     items: items.map((i) => ({ dishId: i.dishId, name: i.name, quantity: i.quantity })),
   };
 }
+
+// The user's own orders, newest first.
+export async function orderHistory(user: User) {
+  const rows = await db.select().from(orders).where(eq(orders.userId, user.id))
+    .orderBy(desc(orders.placedAt)).limit(20);
+  const ids = rows.flatMap((o) => o.items.map((i) => i.dishId));
+  const names = ids.length
+    ? await db.select({ dishId: dishes.id, name: restaurants.name }).from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id)).where(inArray(dishes.id, ids))
+    : [];
+  const restaurantOf = new Map(names.map((n) => [n.dishId, n.name]));
+  return rows.map((o) => ({
+    orderId: o.id, restaurant: restaurantOf.get(o.items[0].dishId) ?? "Restaurant",
+    status: orderStatus(o), items: o.items, total: o.total, placedAt: o.placedAt.toISOString(),
+  }));
+}

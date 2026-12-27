@@ -94,3 +94,8 @@ aside ul li > div:first-child, .total { display: flex; justify-content: space-be
   aside { border-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.past { border-bottom: 1px dashed var(--line); padding: .5rem 0; }
+.past summary { display: flex; justify-content: space-between; gap: 1rem; cursor: pointer; min-height: 44px; }
+.past small { display: block; text-transform: capitalize; }
+aside .past ul li { border: 0; padding: .15rem 0; font-size: .9rem; }

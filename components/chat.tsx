@@ -14,6 +14,10 @@ type Cart = {
 };
 type Order = { orderId: string; status: string; total: number; etaMinutes: number };
 
+type Past = {
+  orderId: string; restaurant: string; status: string; total: number; placedAt: string;
+  items: { dishId: string; name: string; quantity: number }[];
+};
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const LABELS: Record<string, string> = {
   search_restaurants: "Searched restaurants", get_menu: "Read the menu", add_to_cart: "Updated your cart",
@@ -37,6 +41,7 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   const [profile, setProfile] = useState<{ city: string; diet: string; allergens: string[] } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const meal = mealNow();
+  const [history, setHistory] = useState<Past[]>([]);
   const [usual, setUsual] = useState<{ restaurant: string; times: number } | null>(null);
   const [aloud, setAloud] = useState(false);
   const spoken = useRef("");
@@ -69,6 +74,9 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   useEffect(() => { get("/api/profile").then(setProfile); }, [get]);
   useEffect(() => { get("/api/orders/usual").then((r) => setUsual(r?.usual ?? null)); }, [get, orderId]);
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: "nearest" }); }, [messages]);
+
+  // Reload when an order is placed or its status moves on.
+  useEffect(() => { get("/api/orders").then((r) => setHistory(r?.orders ?? [])); }, [get, orderId, order?.status]);
 
   async function change(path: string, init: RequestInit) {
     await fetch(path, { ...init, headers: { Authorization: `Bearer ${token}` } });
@@ -206,6 +214,23 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
             {["PLACED", "ACCEPTED"].includes(order.status) && (
               <button className="outline" onClick={() => change(`/api/orders/${order.orderId}`, { method: "DELETE" })}>Cancel order</button>
             )}
+          </section>
+        )}
+
+        {history.length > 0 && (
+          <section className="card">
+            <h2>Past orders</h2>
+            {history.map((o) => (
+              <details key={o.orderId} className="past">
+                <summary>
+                  <span><strong>{o.restaurant}</strong>
+                    <small>{new Date(o.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {nice(o.status)}</small>
+                  </span>
+                  <span>₹{o.total}</span>
+                </summary>
+                <ul>{o.items.map((i) => <li key={i.dishId}>{i.quantity} × {i.name}</li>)}</ul>
+              </details>
+            ))}
           </section>
         )}
       </aside>
