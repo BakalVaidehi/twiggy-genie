@@ -44,7 +44,7 @@ Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_or
 | M5 Guardrails | Done for the saved profile; see limits in ARCHITECTURE.md |
 | M6 Evals | Script done; see below |
 | G1 Streaming and tool trace | Done |
-| G2 Preference memory | Not built |
+| G2 Preference memory | Done: offers your most frequent past order |
 | G3 Live tracking | Partial: polled, shown beside the chat |
 | Bonus | None |
 
