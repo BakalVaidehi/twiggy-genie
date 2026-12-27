@@ -46,7 +46,7 @@ Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_or
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Done: offers your most frequent past order |
 | G3 Live tracking | Partial: polled, shown beside the chat |
-| Bonus | None |
+| Bonus | Voice ordering (Chrome); suggestions by time of day |
 
 ## Eval results
 
