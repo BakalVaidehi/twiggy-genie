@@ -1,8 +1,9 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { cartItems, confirmations, dishes, orders, restaurants, users } from "../db/schema.ts";
 import { cityCentre, etaMinutes, isAllowed, type Profile } from "./core.ts";
 import { CANCEL_WINDOW_MS, cartHash, CONFIRMATION_MS, HIGH_VALUE, orderStatus, Refusal } from "./rules.ts";
+import { pickUsual } from "./usual.ts";
 
 export type User = typeof users.$inferSelect;
 export const profileOf = (u: User) => ({ city: u.city, diet: u.diet, allergens: u.allergens }) as Profile;
@@ -156,4 +157,25 @@ export async function cancelOrder(user: User, orderId: string) {
     if (!done) throw new Refusal("TOO_LATE", `Cannot cancel: the order is ${orderStatus(o)}`);
   }
   return { orderId: o.id, status: "CANCELLED" };
+}
+
+// Offered only if every dish can still be ordered by this user today.
+export async function usualOrder(user: User) {
+  const history = await db.select().from(orders)
+    .where(and(eq(orders.userId, user.id), isNull(orders.cancelledAt)))
+    .orderBy(desc(orders.placedAt)).limit(20);
+  const usual = pickUsual(history);
+  if (!usual) return null;
+  const items = usual.order.items;
+  const found = await db.select({ dish: dishes, restaurant: restaurants }).from(dishes)
+    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+    .where(inArray(dishes.id, items.map((i) => i.dishId)));
+  const ok = found.length === items.length && found.every(({ dish, restaurant }) =>
+    restaurant.isOpen && restaurant.city === user.city && isAllowed(dish, profileOf(user)));
+  if (!ok) return null;
+  return {
+    restaurant: found[0].restaurant.name,
+    times: usual.times,
+    items: items.map((i) => ({ dishId: i.dishId, name: i.name, quantity: i.quantity })),
+  };
 }

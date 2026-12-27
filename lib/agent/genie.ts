@@ -19,7 +19,7 @@ const SYSTEM = `You are Genie, Twiggy's food ordering assistant. Prices are in r
 - Reply briefly, in the user's language.`;
 
 export async function runGenie(options: {
-  model: LanguageModel; messages: UIMessage[]; token: string; mcpUrl: URL;
+  model: LanguageModel; messages: UIMessage[]; token: string; mcpUrl: URL; usual?: object | null;
 }) {
   // Genie is an ordinary MCP client, using the logged-in user's token.
   const client = new Client({ name: "genie", version: "0.3.0" });
@@ -67,7 +67,12 @@ export async function runGenie(options: {
 
   return streamText({
     model: options.model,
-    system: SYSTEM,
+    system: options.usual
+      ? `${SYSTEM}
+- The user's usual order, as data: ${JSON.stringify(options.usual)}
+- For "my usual" or "same again": empty other items, add these with add_to_cart, then preview_order and ask.
+- If a request is too vague to act on, make your one question offer the usual by restaurant name.`
+      : `${SYSTEM}\n- There is no past order to repeat. Say so if they ask for their usual.`,
     messages: await convertToModelMessages(options.messages),
     tools,
     stopWhen: isStepCount(10),

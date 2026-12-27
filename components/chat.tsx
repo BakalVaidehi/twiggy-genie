@@ -36,6 +36,7 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   const busy = status === "submitted" || status === "streaming";
   const [profile, setProfile] = useState<{ city: string; diet: string; allergens: string[] } | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const [usual, setUsual] = useState<{ restaurant: string; times: number } | null>(null);
   const [aloud, setAloud] = useState(false);
   const spoken = useRef("");
 
@@ -65,6 +66,7 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   }, [get, orderId]);
 
   useEffect(() => { get("/api/profile").then(setProfile); }, [get]);
+  useEffect(() => { get("/api/orders/usual").then((r) => setUsual(r?.usual ?? null)); }, [get, orderId]);
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: "nearest" }); }, [messages]);
 
   async function change(path: string, init: RequestInit) {
@@ -118,7 +120,13 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
             <div className="empty">
               <h1>What would you like to eat?</h1>
               <p>Ask in your own words, or start with one of these.</p>
-              <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div>
+              <div className="ideas">
+                {usual && (
+                  <button onClick={() => send("Order my usual")}>
+                    {usual.times > 1 ? "Your usual" : "Last order"} from {usual.restaurant}
+                  </button>
+                )}
+                {IDEAS.map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div>
             </div>
           )}
           {messages.map((m) => (
