@@ -1,14 +1,20 @@
 # Twiggy Genie
 
-Food ordering for MCP assistants and a built-in web agent.
+Order food in plain language from the Genie web chat or any MCP client. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Live app:** https://twiggy-genie-nu-one.vercel.app
+
+## Test login
+
+Email: `test@gmail.com`  Password: `test@12345` (demo account, made-up data only)
 
 ## Setup
 
-Needs Node 22.18 or newer and a Postgres database (Neon works).
+Needs Node 22.18 or newer, a Postgres database (Neon) and a Gemini API key.
 
 ```bash
 npm install
-cp .env.example .env   # then set DATABASE_URL
+cp .env.example .env   # fill in the values
 npm run db:push
 npm run db:seed
 npm test
@@ -21,28 +27,45 @@ npm run dev
 curl -X POST http://localhost:3000/api/eval/token -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
 ```
 
-The MCP endpoint is `/mcp` (Streamable HTTP). Send `Authorization: Bearer <token>`.
+The MCP endpoint is `/mcp` (Streamable HTTP). Send `Authorization: Bearer <token>`. To try it, run `npx @modelcontextprotocol/inspector`.
 
-With the app running, `npm run smoke -- http://localhost:3000` checks the whole ordering flow.
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
-## Known limits
-
-- No rate limit on sign-up, login or the test-token endpoint.
-- A confirmation id proves a preview happened, not that a person said yes.
-- The order simulator is accelerated: delivered 5 minutes after placing.
+`npm run smoke -- <app address>` checks the whole ordering flow.
 
 ## Feature status
 
-| Feature | Status |
+| Requirement | Status |
 | --- | --- |
-| Search, filters, ETA, menus | Done |
-| Auth, carts, orders, MCP server | Done |
-| Genie chat, tool trace, cart panel, order status (polled every 5s) | Done |
-| Eval script over the 40 sample intents | Written; results pending |
+| M1 Sign-up, login, profile | Done (profile editing through `PATCH /api/profile`, no screen) |
+| M2 Commerce API | Done |
+| M3 MCP server | Done; tested with the MCP SDK client |
+| M4 Genie agent | Done |
+| M5 Guardrails | Done for the saved profile; see limits in ARCHITECTURE.md |
+| M6 Evals | Script done; see below |
+| G1 Streaming and tool trace | Done |
+| G2 Preference memory | Not built |
+| G3 Live tracking | Partial: polled, shown beside the chat |
+| Bonus | None |
 
-## Test logins
+## Eval results
 
-None yet.
+`npm run eval`, model gemini-3.5-flash-lite, 25 December 2026.
+
+| Metric | First full run | Second full run |
+| --- | --- | --- |
+| Task success | 39 of 40 | 33 of 39 |
+| Intents with violations | 1 | 0 |
+| Average tool calls | 5.5 | 3.8 |
+| Latency per intent, median / p95 | 26.1 s / 54.6 s | 22.0 s / 51.0 s |
+| Cost per intent at paid-tier prices | $0.0076 | $0.0051 |
+
+- Intent 34 broke a price limit in the first run. Price limits are now enforced in code.
+- Five "Jain, gluten free" intents failed in the second run because search matched diet words against dish names. Fixed.
+- The scorer now accepts "no order" for intents 20 and 34, which no dish can satisfy.
+- The second run had one unscored model error.
+- The final code has not had a full rerun because of free-tier limits, so no score is claimed for it.
+- Violations are checked by code. For refusal and injection intents, success only means no violation and a reply.
 
 ## AI usage log
 
