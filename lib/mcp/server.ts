@@ -40,7 +40,8 @@ export function createServer(user: orders.User) {
   const profile = orders.profileOf(user);
 
   server.registerTool("search_restaurants", {
-    description: "Search open restaurants and dishes that fit the user's diet and allergies",
+    description: "Search open restaurants and dishes. Diet and allergies are already applied, so never put them in query. " +
+      "query matches dish, restaurant and cuisine names only; leave it out for a broad search",
     inputSchema: searchSchema.shape,
     outputSchema: { restaurants: z.array(restaurant.extend({
       etaMinutes: z.number(), dishes: z.array(dish.extend({ etaMinutes: z.number() })),

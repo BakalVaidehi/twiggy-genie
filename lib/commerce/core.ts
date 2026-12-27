@@ -56,11 +56,16 @@ export function cityCentre(rs: Restaurant[]): Point {
   return { lat: mean("lat"), lng: mean("lng") };
 }
 
+// The profile already applies diet and allergies, and no dish name says "jain" or "gluten free".
+const PROFILE_WORDS = /\b(?:(?:gluten|dairy|soy|peanut|tree[ _]?nut|nut|egg|shellfish)[ -]?free|jain|veg|vegetarian|food|dish(?:es)?|meal|dinner|lunch|options?)\b/g;
+export const queryWords = (query = "") =>
+  query.toLowerCase().replace(PROFILE_WORDS, " ").split(/[\s,]+/).filter(Boolean);
+
 export function search(
   rs: Restaurant[], ds: Dish[], profile: Profile, f: SearchFilters,
   home = cityCentre(rs.filter((r) => r.city === profile.city)),
 ) {
-  const words = f.query?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+  const words = queryWords(f.query);
   const byRestaurant = Map.groupBy(ds, (d) => d.restaurantId);
 
   return rs

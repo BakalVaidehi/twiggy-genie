@@ -22,6 +22,9 @@ const priceIn = Number(process.env.EVAL_PRICE_IN || 0.3);
 const priceOut = Number(process.env.EVAL_PRICE_OUT || 2.5);
 const delay = Number(process.env.EVAL_DELAY_MS || 5000);
 const FILE = "eval-results.json";
+// Checked by hand against the dataset. No dessert costs ₹150 or less
+// in Mumbai (20) or Hyderabad (34).
+const IMPOSSIBLE = new Set([20, 34]);
 
 const dishes = new Map(rawDishes.map((d) => [d.id, {
   ...d, restaurantId: d.restaurant_id, vegType: d.veg_type, jainFriendly: d.jain_friendly,
@@ -91,7 +94,7 @@ async function runIntent(intent: (typeof intents)[number]): Promise<Result> {
   }
 
   run.dishIds = [...new Set(run.dishIds)];
-  Object.assign(out, score(expect, profile as unknown as Profile, run, dishes));
+  Object.assign(out, score(expect, profile as unknown as Profile, run, dishes, IMPOSSIBLE.has(intent.id)));
   return out;
 }
 
@@ -115,7 +118,7 @@ for (const intent of todo) {
   writeFileSync(FILE, JSON.stringify(results, null, 2));
   console.log(`#${intent.id} ${result.error ? "ERROR " + result.error : result.success ? "pass" : "FAIL " + result.violations.join("; ")}`);
   if (errorsInARow === 3) {
-    console.log("Three errors in a row, probably a rate limit. Run again later to resume.");
+    console.log("Three errors in a row. Check the error text above (app not running, database, or model limit), then run again to resume.");
     break;
   }
   await new Promise((r) => setTimeout(r, delay));

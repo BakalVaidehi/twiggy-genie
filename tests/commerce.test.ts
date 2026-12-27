@@ -50,3 +50,11 @@ test("unknown allergen is rejected, menu counts hidden dishes", () => {
   const m = menu(rs[0], own, { city: "Bengaluru", diet: "jain", allergens: [] });
   assert.equal(m.dishes.length + m.hiddenCount, 25);
 });
+
+test("diet words in the query do not empty the search", () => {
+  const p = { city: "Delhi", diet: "jain" as const, allergens: ["gluten" as const] };
+  for (const query of ["jain gluten free", "Jain", "veg food", "gluten-free dinner"]) {
+    assert.ok(search(rs, ds, p, { query }).length > 0, query);
+  }
+  assert.equal(search(rs, ds, p, { query: "pizza" }).length, 0);
+});
