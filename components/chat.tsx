@@ -1,7 +1,9 @@
 "use client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bowl, Mic, Send } from "./icons";
+import { speak, useVoice } from "./voice";
 
 type Cart = {
   restaurant: { name: string } | null;
@@ -10,6 +12,18 @@ type Cart = {
   warnings: string[];
 };
 type Order = { orderId: string; status: string; total: number; etaMinutes: number };
+
+const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+const LABELS: Record<string, string> = {
+  search_restaurants: "Searched restaurants", get_menu: "Read the menu", add_to_cart: "Updated your cart",
+  view_cart: "Checked your cart", preview_order: "Prepared your order preview", place_order: "Order step",
+  track_order: "Checked order status", cancel_order: "Cancelled order",
+};
+const IDEAS = ["Something spicy under ₹300", "Dinner that arrives in 30 minutes", "A dessert I can eat", "Get me lunch"];
+const nice = (s: string) => s.toLowerCase().replaceAll("_", " ");
+// Genie writes **bold**; show it as bold without pulling in a Markdown library.
+const rich = (text: string) =>
+  text.split("**").map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 
 export function Chat({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [text, setText] = useState("");
@@ -20,6 +34,10 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
   const busy = status === "submitted" || status === "streaming";
+  const [profile, setProfile] = useState<{ city: string; diet: string; allergens: string[] } | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const [aloud, setAloud] = useState(false);
+  const spoken = useRef("");
 
   const parts = messages.flatMap((m) => m.parts);
   const tools = parts.filter((p) => p.type === "dynamic-tool" && p.state === "output-available");
@@ -46,6 +64,17 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
     return () => clearInterval(timer);
   }, [get, orderId]);
 
+  useEffect(() => { get("/api/profile").then(setProfile); }, [get]);
+  useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: "nearest" }); }, [messages]);
+
+  async function change(path: string, init: RequestInit) {
+    await fetch(path, { ...init, headers: { Authorization: `Bearer ${token}` } });
+    setCart(await get("/api/cart"));
+    if (orderId) setOrder(await get(`/api/orders/${orderId}`));
+  }
+  const setQuantity = (dishId: string, quantity: number) =>
+    change("/api/cart", { method: "POST", body: JSON.stringify({ dishId, quantity }) });
+
   function send(message: string) {
     if (!message.trim() || busy) return;
     sendMessage({ text: message });
@@ -56,52 +85,118 @@ export function Chat({ token, onLogout }: { token: string; onLogout: () => void 
     p.type === "dynamic-tool" && p.state === "output-available" &&
     Boolean((p.output as { confirmationId?: string }).confirmationId));
 
+  // Speaking by voice turns spoken replies on; the header button turns them off.
+  const voice = useVoice((heard) => { setAloud(true); send(heard); });
+
+  useEffect(() => {
+    const last = messages.at(-1);
+    if (!aloud || busy || last?.role !== "assistant" || spoken.current === last.id) return;
+    spoken.current = last.id;
+    speak(last.parts.map((p) => (p.type === "text" ? p.text : "")).join(" "));
+  }, [aloud, busy, messages]);
+
   return (
     <div className="shell">
-      <header><strong>Twiggy Genie</strong><button className="link" onClick={onLogout}>Log out</button></header>
+      <header>
+        <p className="brand"><Bowl /> Twiggy Genie</p>
+        {profile && (
+          <p className="who">
+            {profile.city} · {profile.diet === "nonveg" ? "non-veg" : profile.diet}
+            {profile.allergens.length > 0 && ` · no ${profile.allergens.map(nice).join(", ")}`}
+          </p>
+        )}
+        <button className="ghost" aria-pressed={aloud}
+          onClick={() => { if (aloud) window.speechSynthesis?.cancel(); setAloud(!aloud); }}>
+          Spoken replies: {aloud ? "on" : "off"}
+        </button>
+        <button className="ghost" onClick={onLogout}>Log out</button>
+      </header>
+
       <main>
-        <div className="log" aria-live="polite">
-          {!messages.length && <p className="hint">Try: “Something spicy under ₹300 that arrives in 30 minutes.”</p>}
+        <div className="log" aria-live="polite" aria-busy={busy}>
+          {!messages.length && (
+            <div className="empty">
+              <h1>What would you like to eat?</h1>
+              <p>Ask in your own words, or start with one of these.</p>
+              <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div>
+            </div>
+          )}
           {messages.map((m) => (
             <div key={m.id} className={m.role}>
               {m.parts.map((p, i) => {
-                if (p.type === "text") return <p key={i}>{p.text}</p>;
+                if (p.type === "text") return <p key={i}>{rich(p.text)}</p>;
                 if (p.type !== "dynamic-tool") return null;
+                const finished = p.state === "output-available";
                 return (
-                  <details key={i}>
-                    <summary>{p.toolName.replaceAll("_", " ")}{p.state === "output-available" ? "" : " …"}</summary>
-                    <pre>{JSON.stringify({ input: p.input, result: p.state === "output-available" ? p.output : p.state }, null, 2)}</pre>
+                  <details key={i} className="step">
+                    <summary><span className={finished ? "dot done" : "dot"} />{LABELS[p.toolName] ?? p.toolName}{finished ? "" : "…"}</summary>
+                    <pre>{JSON.stringify({ tool: p.toolName, input: p.input, result: finished ? p.output : p.state }, null, 2)}</pre>
                   </details>
                 );
               })}
             </div>
           ))}
-          {busy && <p className="hint">Genie is working…</p>}
+          {busy && <p className="typing"><span /><span /><span /><em>Genie is working</em></p>}
           {error && <p role="alert" className="error">{error.message}</p>}
+          <div ref={end} />
         </div>
-        {waiting && <button className="primary" onClick={() => send("Yes, place the order")}>Yes, place the order</button>}
+        {waiting && <button className="primary confirm" onClick={() => send("Yes, place the order")}>Yes, place the order</button>}
+        {(voice.listening || voice.problem) && (
+          <p role="status" className="muted">{voice.listening ? "Listening… speak now" : voice.problem}</p>
+        )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="What would you like to eat?" aria-label="Message" />
-          <button className="primary" disabled={busy}>Send</button>
+          {voice.supported && (
+            <button type="button" className={voice.listening ? "mic on" : "mic"} onClick={voice.toggle}
+              disabled={busy} aria-pressed={voice.listening} aria-label={voice.listening ? "Stop listening" : "Speak your order"}>
+              <Mic />
+            </button>
+          )}
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Try: paneer under ₹250" aria-label="Message" />
+          <button className="primary" disabled={busy || !text.trim()} aria-label="Send"><Send /></button>
         </form>
       </main>
+
       <aside>
-        <section className="bill">
+        <section className="card">
           <h2>Your cart</h2>
-          {!cart?.items.length ? <p className="hint">Nothing here yet.</p> : (
+          {!cart?.items.length ? <p className="muted">Your cart is empty. Ask Genie for something tasty.</p> : (
             <>
-              <p>{cart.restaurant?.name}</p>
-              <ul>{cart.items.map((i) => <li key={i.dishId}><span>{i.quantity} × {i.name}</span><span>₹{i.price * i.quantity}</span></li>)}</ul>
+              <p className="muted">From {cart.restaurant?.name}</p>
+              <ul>
+                {cart.items.map((i) => (
+                  <li key={i.dishId}>
+                    <div><strong>{i.name}</strong><span>₹{i.price * i.quantity}</span></div>
+                    <div className="stepper">
+                      <button onClick={() => setQuantity(i.dishId, i.quantity - 1)} aria-label={`One less ${i.name}`}>−</button>
+                      <span>{i.quantity}</span>
+                      <button onClick={() => setQuantity(i.dishId, i.quantity + 1)} disabled={i.quantity >= 20} aria-label={`One more ${i.name}`}>+</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
               <p className="total"><span>Total</span><span>₹{cart.total}</span></p>
-              {cart.warnings.map((w) => <p key={w} className="error">{w}</p>)}
+              {cart.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
+              <button className="outline" disabled={busy} onClick={() => send("Preview my order")}>Review order</button>
             </>
           )}
         </section>
+
         {order && (
-          <section className="bill">
+          <section className="card">
             <h2>Latest order</h2>
-            <p>{order.status.replaceAll("_", " ").toLowerCase()}</p>
             <p className="total"><span>About {order.etaMinutes} min</span><span>₹{order.total}</span></p>
+            {order.status === "CANCELLED" ? <p className="error">Cancelled</p> : (
+              <ol className="track">
+                {STEPS.map((s, i) => (
+                  <li key={s} className={i <= STEPS.indexOf(order.status) ? "done" : ""} aria-current={s === order.status ? "step" : undefined}>
+                    {nice(s)}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {["PLACED", "ACCEPTED"].includes(order.status) && (
+              <button className="outline" onClick={() => change(`/api/orders/${order.orderId}`, { method: "DELETE" })}>Cancel order</button>
+            )}
           </section>
         )}
       </aside>
